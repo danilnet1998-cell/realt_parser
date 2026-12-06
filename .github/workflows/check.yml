@@ -1,0 +1,42 @@
+name: Check listings
+
+on:
+  # Main trigger: cron-job.org calls the GitHub API every 5 minutes (starts right away).
+  workflow_dispatch:
+  # Built-in schedule as a backup (GitHub often delays these runs).
+  # Minutes are offset from :00 because the top of the hour is GitHub's busiest time.
+  schedule:
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"
+
+# Never run two checks at once, otherwise the same listing could be sent twice.
+concurrency:
+  group: check-listings
+  cancel-in-progress: false
+
+permissions:
+  contents: write # to save seen.json back to the repository
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check Kufar and Realt.by
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MAX_PRICE_BYN: ${{ vars.MAX_PRICE_BYN || '1205' }}
+        run: python3 monitor.py
+
+      - name: Remember sent listings
+        if: always()
+        run: |
+          [ -f seen.json ] || exit 0
+          git add seen.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Update seen listings"
+          git pull -q --rebase && git push -q

@@ -318,5 +318,10 @@
    "4302184"
   ]
  },
- "failing": {}
+ "failing": {
+  "kufar": {
+   "since": "2026-12-20T10:28:18+00:00",
+   "alerted": false
+  }
+ }
 }
